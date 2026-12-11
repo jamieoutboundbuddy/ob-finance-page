@@ -4,7 +4,7 @@
  */
 import React, { useState } from 'react'
 
-export const C = { ink: '#061522', muted: '#5c6a75', faint: '#8b97a1', line: '#dde5ec', row: '#eef2f6', p2: '#E8EFF5', paper: '#F4F7FA', deep: '#2b7cb8', red: '#b42318', redBg: '#fbeae7', green: '#126658', greenBg: '#e3f1ee', violet: '#5b4bb7', violetBg: '#efedfa', blueBg: '#e6f0f8', amber: '#9a5b00', amberBg: '#fdf1dc' }
+export const C = { ink: '#061522', muted: '#5c6a75', faint: '#8b97a1', line: '#dde5ec', row: '#eef2f6', p2: '#E8EFF5', paper: '#F4F7FA', deep: '#2b7cb8', red: '#b42318', redBg: '#fbeae7', green: '#126658', greenBg: '#e3f1ee', violet: '#5b4bb7', violetBg: '#efedfa', blueBg: '#e6f0f8', amber: '#6b5c00', amberBg: '#faf5c8' }
 export const FONT = "Sora, 'Helvetica Neue', Arial, sans-serif"
 
 export const card: React.CSSProperties = { background: '#fff', border: `1px solid ${C.line}`, borderRadius: 12, padding: '16px 20px' }

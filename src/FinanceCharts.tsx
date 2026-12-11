@@ -5,7 +5,7 @@
  * costs against the income under contract today, and revenue by client marked active / paused / ended.
  * Rules followed: one y-axis per chart, thin bars with a rounded data end, a legend whenever there is more than one
  * colour, a few direct labels (the peak and the latest month) with the rest on hover, and every figure also sits in
- * a table lower on the page. Colours are fixed per meaning (blue = the main series, red = a loss, orange = the
+ * a table lower on the page. Colours are fixed per meaning (blue = the main series, red = a loss, teal = the
  * second series, grey = ended) and were run through the dataviz palette check on the white card.
  */
 import React from 'react'
@@ -15,7 +15,7 @@ import type { FinanceClient, FinanceSnapshot } from './types'
 import { monthName, pct, pounds } from './FinanceParts'
 
 const BLUE = '#2a78d6'
-const ORANGE = '#eb6834'
+const TEAL = '#139c86'
 const RED = '#e34948'
 const GREY = '#818d98'
 const GRID = '#eef2f6'
@@ -119,7 +119,7 @@ function notable(values: number[]) {
   return out
 }
 
-const STATUS_COLOUR: Record<FinanceClient['status'], string> = { active: BLUE, paused: ORANGE, ended: GREY }
+const STATUS_COLOUR: Record<FinanceClient['status'], string> = { active: BLUE, paused: TEAL, ended: GREY }
 const STATUS_WORD: Record<FinanceClient['status'], string> = { active: 'Active', paused: 'Paused', ended: 'Ended' }
 
 export function FinanceCharts({ s }: { s: FinanceSnapshot }) {
@@ -149,6 +149,10 @@ export function FinanceCharts({ s }: { s: FinanceSnapshot }) {
   const marginTicks = niceTicks(marginRows.map((m) => m.margin as number), [0, 50])
   const costTicks = niceTicks([...costs.map((m) => m.total), contracted])
   const clientTicks = niceTicks(clients.map((c) => c.revenue))
+  const perMonth = (s.clients_months || []).map((m) => ({ ...m, count: m.clients.length, short: shortMonth(m.month), long: monthName(m.month) }))
+  const most = Math.max(1, ...perMonth.map((m) => m.count))
+  const countStep = Math.ceil(most / 4)
+  const countTicks = Array.from({ length: Math.ceil(most / countStep) + 1 }, (_, n) => n * countStep)
   const grid = <CartesianGrid stroke={GRID} vertical={false} />
   const x = <XAxis dataKey="short" tick={TICK} tickLine={false} axisLine={{ stroke: C.line }} interval={0} />
   // Phone width: twelve month names do not fit side by side, so the year charts show the first letter (D J F ...).
@@ -222,16 +226,16 @@ export function FinanceCharts({ s }: { s: FinanceSnapshot }) {
 
       {costs.length > 0 && (
         <Chart title="Monthly costs against contracted income" sub={`Income under contract today is ${pounds(contracted)} a month`}
-          legend={<Key items={[{ label: 'Team', colour: BLUE }, { label: 'Tools and other', colour: ORANGE }, { label: 'Contracted income', colour: C.ink, line: true }]} />}
+          legend={<Key items={[{ label: 'Team', colour: BLUE }, { label: 'Tools and other', colour: TEAL }, { label: 'Contracted income', colour: C.ink, line: true }]} />}
           label={`Monthly costs against ${pounds(contracted)} of contracted income: ${costs.map((m) => `${m.long} ${pounds(m.total)}`).join('; ')}`}>
           <BarChart data={costs} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
             {grid}{x}
             <YAxis tick={TICK} tickLine={false} axisLine={false} tickFormatter={axisPounds} width={44} ticks={costTicks} domain={ends(costTicks)} />
             <Tooltip cursor={{ fill: GRID }} content={tip<typeof costs[number]>((p) => p.long, (p) => [
-              { label: 'Team', value: pounds(p.team), colour: BLUE }, { label: 'Tools and other', value: pounds(p.tools), colour: ORANGE },
+              { label: 'Team', value: pounds(p.team), colour: BLUE }, { label: 'Tools and other', value: pounds(p.tools), colour: TEAL },
               { label: 'Total costs', value: pounds(p.total) }, { label: 'Contracted income', value: pounds(contracted) }])} />
             <Bar dataKey="team" stackId="c" fill={BLUE} stroke="#fff" strokeWidth={2} maxBarSize={24} isAnimationActive={false} />
-            <Bar dataKey="tools" stackId="c" fill={ORANGE} stroke="#fff" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+            <Bar dataKey="tools" stackId="c" fill={TEAL} stroke="#fff" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
               <LabelList dataKey="total" content={pick(new Set([costs.length - 1]), axisPounds, 'above')} />
             </Bar>
             <ReferenceLine y={contracted} stroke={C.ink} strokeWidth={1.5} />
@@ -239,8 +243,23 @@ export function FinanceCharts({ s }: { s: FinanceSnapshot }) {
         </Chart>
       )}
 
+      {perMonth.length > 0 && (
+        <Chart title="Clients billed by month" sub={`${s.active_clients ?? 0} active today`}
+          label={`Clients billed by month: ${perMonth.map((m) => `${m.long} ${m.count}`).join('; ')}`}>
+          <BarChart data={perMonth} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
+            {grid}{xYear}
+            <YAxis tick={TICK} tickLine={false} axisLine={false} width={44} allowDecimals={false} ticks={countTicks} domain={ends(countTicks)} />
+            <Tooltip cursor={{ fill: GRID }} content={tip<typeof perMonth[number]>((p) => p.long, (p) => p.clients.length
+              ? p.clients.map((c) => ({ label: c.client, value: pounds(c.revenue) })) : [{ label: 'Nobody billed', value: '' }])} />
+            <Bar dataKey="count" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+              <LabelList dataKey="count" content={pick(new Set(perMonth.map((_, n) => n)), String, 'above')} />
+            </Bar>
+          </BarChart>
+        </Chart>
+      )}
+
       {clients.length > 0 && (
-        <Chart title="Revenue by client" sub={`${span}. Colour shows whether they are a client today`} height={clients.length * 26 + 28}
+        <Chart wide title="Revenue by client" sub={`${span}. Colour shows whether they are a client today`} height={clients.length * 26 + 28}
           legend={<Key items={statuses.map((k) => ({ label: STATUS_WORD[k], colour: STATUS_COLOUR[k] }))} />}
           label={`Revenue by client: ${clients.map((c) => `${c.client} ${pounds(c.revenue)}, ${pct(c.share_pct)}, ${STATUS_WORD[c.status]}`).join('; ')}`}>
           <BarChart data={clients} layout="vertical" margin={{ top: 0, right: 92, bottom: 0, left: 0 }} barCategoryGap={6}>

@@ -76,6 +76,7 @@ export interface FinanceSnapshot {
   ttm?: FinanceYear
   clients_12m?: FinanceClient[]
   clients_12m_total?: number
+  clients_months?: { month: string; clients: { client: string; revenue: number }[] }[]
   top_client?: string | null
   top_client_share_pct?: number | null
   active_clients?: number
