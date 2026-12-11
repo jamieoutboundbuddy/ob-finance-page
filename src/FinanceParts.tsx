@@ -252,7 +252,7 @@ export function CashTables({ s }: { s: FinanceSnapshot }) {
   )
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, alignItems: 'start' }}>
-      {s.cash.accounts.length ? list('Account in Xero', s.cash.accounts, s.cash.total, 'Total cash') : <Empty>No bank balances in the snapshot.</Empty>}
+      {s.cash.accounts.length ? list('Account', s.cash.accounts, s.cash.total, 'Total cash') : <Empty>No bank balances in the snapshot.</Empty>}
       {s.pots && s.pots.length
         ? list('Monzo pot', s.pots, s.pots.reduce((a, p) => a + p.balance, 0), 'Monzo total')
         : <Empty>Monzo pots are not in this snapshot.</Empty>}
@@ -473,5 +473,15 @@ export function SafetyTables({ s }: { s: FinanceSnapshot }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** Every financial year since the company started, the newest last. */
+export function YearsTable({ s }: { s: FinanceSnapshot }) {
+  const tone = (v: string) => (v === 'Filed' ? 'green' : v === 'Open' ? 'blue' : 'amber') as 'green' | 'blue' | 'amber'
+  return (
+    <Table minWidth={720}
+      cols={[{ head: 'Year', width: 'minmax(130px, 1fr)' }, { head: 'Status', width: '84px' }, { head: 'Revenue', width: '84px', right: true }, { head: 'Gross profit', width: '98px', right: true }, { head: 'Net profit', width: '84px', right: true }, { head: 'Tax', width: '64px', right: true }, { head: 'Cash', width: '74px', right: true }, { head: 'Net assets', width: '84px', right: true }]}
+      rows={(s.years || []).map((y) => ({ key: y.label, title: y.note, cells: [name(y.label), <Pill tone={tone(y.status)}>{y.status}</Pill>, pounds(y.revenue), pounds(y.gross_profit), signed(y.net_profit), pounds(y.tax), pounds(y.cash), pounds(y.net_assets)] }))} />
   )
 }

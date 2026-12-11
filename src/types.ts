@@ -87,6 +87,7 @@ export interface FinanceSnapshot {
   cash_months?: FinanceCashMonth[]
   cash_daily?: FinanceCashDay[]
   cash_flow?: FinanceFlowMonth[]
+  years?: { label: string; status: string; revenue: number; gross_profit: number; net_profit: number; tax: number; cash: number; net_assets: number; note?: string }[]
   safety?: FinanceSafety | null
   director_pay?: FinanceDirectorPay | null
   notes?: string[]

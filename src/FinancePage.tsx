@@ -10,7 +10,7 @@
 import React from 'react'
 import { C, CardHead, Empty, FONT, SourceButton, SourcePanel, card, fmtDate, useToggle } from './shared'
 import { FinanceCharts } from './FinanceCharts'
-import { BalanceSheetTable, BooksTables, BreakevenTable, CashTables, ClientsTable, CompareTable, CostsTable, InvoicesTable, LoansTable, MonthTables, NotInvoicedTable, PnlTable, SafetyTables, TaxTable, Tile, lasts, monthName, notInvoiced, pct, pounds } from './FinanceParts'
+import { BalanceSheetTable, BooksTables, BreakevenTable, CashTables, ClientsTable, CompareTable, CostsTable, InvoicesTable, LoansTable, MonthTables, NotInvoicedTable, PnlTable, SafetyTables, TaxTable, Tile, YearsTable, lasts, monthName, notInvoiced, pct, pounds } from './FinanceParts'
 import { DirectorPay } from './DirectorPay'
 import type { FinanceSnapshot } from './types'
 
@@ -66,9 +66,11 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
               {src && <SourcePanel rows={[
                 ['Comes from', 'Xero: the balance sheet, the profit and loss report and sales invoices. Monzo: the business account and its pots. Read every day at 05:50 UTC by the finance job, which runs from a private repo.'],
                 ['Revenue and profit', 'Each month is its own profit and loss report from Xero, by invoice date, before VAT. Cost of sales is the delivery team and client tools. Gross profit = revenue less cost of sales. Overheads is every other cost. Net profit = gross profit less overheads, before corporation tax, and no director salary is in the costs.'],
+                ['Cash', 'Monzo is read live from the bank, pots included, because Xero lags until its lines are matched. Wise and Stripe come from Xero.'],
                 ['Cash over time', 'Cash at month end is the bank section of Xero’s balance sheet at each month end. From 6 Dec 2026 the daily job also saves one point a day (cash, tax pot, tax owed, owed to us) inside the snapshot.'],
                 ['Month by month', 'Billed is Xero’s profit and loss report: work counted in the month of its invoice, paid or not. Bank is Xero’s Bank Summary report: money counted on the day it moved, with moves between our own accounts taken off.'],
                 ['Safety net', 'Cash with the tax owed taken off, against last month’s costs and the contracts in force. What we cut, the limits and the plan come from the settings file.'],
+                ['Year by year', 'Filed years are fixed figures from the accounts. Last year and this year so far come from Xero. Net profit is before corporation tax.'],
                 ['Director pay', 'The same take-home paid in different ways, using published UK tax rates. The loan is what the company owes both directors in Xero. Shares and the monthly amount come from the settings file. An estimate, not advice.'],
                 ['Agency benchmarks', 'Actual figures are worked out from the same snapshot. Gross margin = gross profit / revenue. Net profit margin = net profit / revenue. Cash reserves = cash / one month of costs. The targets are fixed text from published surveys and guides (BenchPress 2025, Promethean Research 2025, agency finance guides), so they only change when someone updates them in the page code.'],
                 ['Clients', 'Sales invoices less credit notes for the last 12 complete months, in pounds at the rate on each invoice. Active means there is a contract in the settings file. Paused and ended come from the same file and the last invoice date.'],
@@ -92,7 +94,7 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                 )}
                 <Tile title="Cash" value={pounds(s.cash.total)}
                   sub={worst ? `Lasts ${lasts(worst.months)} if every client left` : run?.months != null ? `Lasts about ${Math.round(run.months)} months at this gap` : run ? 'Income covers costs' : `${s.cash.accounts.length} ${s.cash.accounts.length === 1 ? 'account' : 'accounts'} in Xero`}
-                  hint={`Every bank balance in Xero added up, pots included (Xero's Monzo balance is the main account plus its pots).${run?.months != null ? ` ${run.basis || ''}. With the tax owed set aside it lasts about ${Math.round(run.months_after_tax ?? 0)} months.` : ''}`} />
+                  hint={`The live Monzo balance with every pot, plus Wise and Stripe from Xero.${run?.months != null ? ` ${run.basis || ''}. With the tax owed set aside it lasts about ${Math.round(run.months_after_tax ?? 0)} months.` : ''}`} />
                 {flow && (
                   <Tile title="Money in" value={pounds(flow.in)}
                     sub={`${monthName(flow.month)}${flowBefore ? ` · ${pounds(flowBefore.in)} the month before` : ''}`}
@@ -152,6 +154,13 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                     <span title="Drawn from the same daily snapshot as the tables below. Hover a bar or a point for its figures."
                       style={{ fontSize: 11.5, color: C.faint, cursor: 'help', whiteSpace: 'nowrap' }}>Hover a bar or a point for its figures</span>} />
                   <div style={{ marginTop: 14 }}><FinanceCharts s={s} /></div>
+                </section>
+              )}
+
+              {s.years && s.years.length > 0 && (
+                <section style={card}>
+                  <CardHead title="Year by year" />
+                  <div style={{ marginTop: 10 }}><YearsTable s={s} /></div>
                 </section>
               )}
 
