@@ -10,7 +10,7 @@
 import React from 'react'
 import { C, CardHead, Empty, FONT, SourceButton, SourcePanel, card, fmtDate, useToggle } from './shared'
 import { FinanceCharts } from './FinanceCharts'
-import { BalanceSheetTable, BooksTables, BreakevenTable, CashTables, ClientsTable, CompareTable, CostsTable, InvoicesTable, LoansTable, NotInvoicedTable, PnlTable, TaxTable, Tile, monthName, pct, pounds } from './FinanceParts'
+import { BalanceSheetTable, BooksTables, BreakevenTable, CashFlowTable, CashTables, ClientsTable, CompareTable, CostsTable, InvoicesTable, LoansTable, NotInvoicedTable, PnlTable, SafetyTables, TaxTable, Tile, lasts, monthName, pct, pounds } from './FinanceParts'
 import type { FinanceSnapshot } from './types'
 
 const STALE_DAYS = 2   // the job runs daily; a snapshot older than this means it has stopped
@@ -34,6 +34,10 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
   const run = s?.runway
   const yearSpan = year?.from && year?.to ? `${monthName(year.from)} to ${monthName(year.to)}` : 'The last 12 complete months'
   const growth = year?.revenue_growth_pct
+  const flows = (s?.cash_flow || []).filter((m) => m.complete)
+  const flow = flows[flows.length - 1]
+  const flowBefore = flows[flows.length - 2]
+  const worst = s?.safety?.scenarios.find((r) => r.income === 0 && !r.cut)
   return (
       <main style={{ minHeight: 'calc(100vh - 52px)', background: C.paper, fontFamily: FONT, color: C.ink, padding: '24px 16px 48px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -61,6 +65,8 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                 ['Comes from', 'Xero: the balance sheet, the profit and loss report and sales invoices. Monzo: the business account and its pots. Read every day at 05:50 UTC by the finance job, which runs from a private repo.'],
                 ['Revenue and profit', 'Each month is its own profit and loss report from Xero, by invoice date, before VAT. Cost of sales is the delivery team and client tools. Gross profit = revenue less cost of sales. Overheads is every other cost. Net profit = gross profit less overheads, before corporation tax, and no director salary is in the costs.'],
                 ['Cash over time', 'Cash at month end is the bank section of Xero’s balance sheet at each month end. From 6 Dec 2026 the daily job also saves one point a day (cash, tax pot, tax owed, owed to us) inside the snapshot.'],
+                ['Money in and out', 'Xero’s Bank Summary report for each month, every account added up, with moves between our own accounts taken off.'],
+                ['Safety net', 'Cash with the tax owed taken off, against last month’s costs and the contracts in force. What we cut, the limits and the plan come from the settings file.'],
                 ['Agency benchmarks', 'Actual figures are worked out from the same snapshot. Gross margin = gross profit / revenue. Net profit margin = net profit / revenue. Cash reserves = cash / one month of costs. The targets are fixed text from published surveys and guides (BenchPress 2025, Promethean Research 2025, agency finance guides), so they only change when someone updates them in the page code.'],
                 ['Clients', 'Sales invoices less credit notes for the last 12 complete months, in pounds at the rate on each invoice. Active means there is a contract in the settings file. Paused and ended come from the same file and the last invoice date.'],
                 ['Due dates', 'An invoice is due on its date plus the client’s contract payment terms, which can differ from the due date typed into Xero. Hover an invoice to see both.'],
@@ -70,7 +76,7 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                 ['Stored in', 'A private database that only Jamie and Darcy can open, each with a personal key. It is separate from the dashboard, its database and its hosting.'],
               ]} />}
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(150px, 22%), 1fr))', gap: 12 }}>
                 {year && (
                   <Tile title="Revenue, 12 months" value={pounds(year.revenue)}
                     sub={growth == null ? yearSpan : `${growth >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(growth))} on the year before`}
@@ -82,8 +88,18 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                     hint={`Revenue less cost of sales and overheads, before corporation tax. No director salary is in the costs.${year.gross_margin_pct != null ? ` Gross margin is ${pct(year.gross_margin_pct)}.` : ''}`} />
                 )}
                 <Tile title="Cash" value={pounds(s.cash.total)}
-                  sub={run?.months != null ? `Lasts about ${Math.round(run.months)} months at this gap` : run ? 'Income covers costs' : `${s.cash.accounts.length} ${s.cash.accounts.length === 1 ? 'account' : 'accounts'} in Xero`}
+                  sub={worst ? `Lasts ${lasts(worst.months)} if every client left` : run?.months != null ? `Lasts about ${Math.round(run.months)} months at this gap` : run ? 'Income covers costs' : `${s.cash.accounts.length} ${s.cash.accounts.length === 1 ? 'account' : 'accounts'} in Xero`}
                   hint={`Every bank balance in Xero added up, pots included (Xero's Monzo balance is the main account plus its pots).${run?.months != null ? ` ${run.basis || ''}. With the tax owed set aside it lasts about ${Math.round(run.months_after_tax ?? 0)} months.` : ''}`} />
+                {flow && (
+                  <Tile title="Money in" value={pounds(flow.in)}
+                    sub={`${monthName(flow.month)}${flowBefore ? ` · ${pounds(flowBefore.in)} the month before` : ''}`}
+                    hint="Money that reached the bank in the last full month, before anything went out. Moves between our own accounts are left out." />
+                )}
+                {flow && (
+                  <Tile title="Money out" value={pounds(flow.out)} tone={flow.out > flow.in ? 'red' : undefined}
+                    sub={`${monthName(flow.month)}${flowBefore ? ` · ${pounds(flowBefore.out)} the month before` : ''}`}
+                    hint="Everything that left the bank in the last full month: suppliers, the team, tax and loan repayments, VAT included. It can differ from the costs on this page, which count a bill in the month it was for." />
+                )}
                 <Tile title="Owed to us" value={pounds(s.receivables.total_gbp)} tone={overdueCount ? 'red' : undefined}
                   sub={overdueCount ? `${pounds(s.receivables.overdue_gbp)} overdue · ${overdueCount} of ${s.receivables.invoices.length} invoices` : `${s.receivables.invoices.length} ${s.receivables.invoices.length === 1 ? 'invoice' : 'invoices'}, none overdue`}
                   hint="Sent invoices not paid yet. Overdue is counted from the contract's due date, not the date typed into Xero." />
@@ -94,6 +110,20 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                   sub={`Costs ${pounds(s.breakeven.needed)} · contracted ${pounds(s.breakeven.contracted)}`}
                   hint={`Costs in ${monthName(s.costs.last_full_month?.month)} (the last full month) against income under contract each month. Hourly and one-off work is not counted.`} />
               </div>
+
+              {flow && (
+                <section style={card}>
+                  <CardHead title="Money in and out" />
+                  <div style={{ marginTop: 10 }}><CashFlowTable s={s} /></div>
+                </section>
+              )}
+
+              {s.safety && (
+                <section style={card}>
+                  <CardHead title="Safety net" />
+                  <div style={{ marginTop: 10 }}><SafetyTables s={s} /></div>
+                </section>
+              )}
 
               {year && (
                 <section style={card}>

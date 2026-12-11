@@ -381,3 +381,58 @@ export function LoansTable({ s }: { s: FinanceSnapshot }) {
     </>
   )
 }
+
+/** Money in and out of the bank: the last six complete months, their average, then this month so far. */
+export function CashFlowTable({ s }: { s: FinanceSnapshot }) {
+  const all = s.cash_flow || []
+  const done = all.filter((m) => m.complete)
+  if (!done.length) return <Empty>No bank movements yet. They fill in after the next daily run.</Empty>
+  const avg = (k: 'in' | 'out' | 'net') => done.reduce((a, m) => a + m[k], 0) / done.length
+  return (
+    <Table minWidth={520}
+      cols={[{ head: 'Month', width: 'minmax(110px, 1fr)' }, { head: 'Money in', width: '100px', right: true }, { head: 'Money out', width: '100px', right: true }, { head: 'Change', width: '100px', right: true }, { head: 'In the bank', width: '110px', right: true }]}
+      rows={all.map((m) => ({
+        key: m.month, title: m.complete ? undefined : 'This month so far, up to the newest bank transaction in Xero.',
+        cells: [name(`${monthName(m.month)}${m.complete ? '' : ' so far'}`), pounds(m.in), pounds(m.out), <span style={{ color: m.net < 0 ? C.red : C.green }}>{pounds(m.net)}</span>, pounds(m.bank)],
+      }))}
+      foot={[{ key: 'avg', title: `The average of the ${done.length} complete months above.`, cells: ['Monthly average', pounds(avg('in')), pounds(avg('out')), <span style={{ color: avg('net') < 0 ? C.red : C.green }}>{pounds(avg('net'))}</span>, ''] }]} />
+  )
+}
+
+export const lasts = (n: number | null | undefined) => (n == null ? 'No limit' : `${n} ${n === 1 ? 'month' : 'months'}`)
+const lastsPill = (n: number | null) => (n == null || n >= 6 ? <Pill tone="green">Safe</Pill> : n >= 3 ? <Pill tone="amber">Watch</Pill> : <Pill tone="red">Danger</Pill>)
+
+/** What happens if clients leave, the limits that tell us to act, and the plan. */
+export function SafetyTables({ s }: { s: FinanceSnapshot }) {
+  const f = s.safety
+  if (!f) return <Empty>No stress test yet. It fills in after the next daily run.</Empty>
+  const why = (cut: boolean) => (cut
+    ? `No income. Contractors are paid through ${f.notice_months === 1 ? 'one month' : `${f.notice_months} months`} of notice, then costs drop to the core tools only. No director pay or loan repayments.`
+    : 'Cash with the tax owed taken off, divided by costs less the income left. Nothing is cut. Money clients owe us, hourly work and loan repayments are left out.')
+  const age = s.xero_newest_bank_transaction ? Math.round((Date.parse(s.as_of) - Date.parse(s.xero_newest_bank_transaction)) / 86400000) : null
+  const ok = (good: boolean, bad = 'Act now') => (good ? <Pill tone="green">On target</Pill> : <Pill tone="amber">{bad}</Pill>)
+  const limits = [
+    ...f.limits.map((l) => ({ label: `${l.months} months of costs`, now: pounds(f.cash_after_tax), target: pounds(l.amount), pill: f.cash_after_tax >= l.amount ? <Pill tone="green">On target</Pill> : <Pill tone="red">Act now</Pill>, title: `Cash with the tax owed taken off. If it falls below this: ${l.then.toLowerCase()}.` })),
+    ...(s.tax_pot == null ? [] : [{ label: 'Tax set aside', now: pounds(s.tax_pot), target: pounds(s.tax.net_owed), pill: ok(s.tax_pot >= s.tax.net_owed), title: 'The Monzo tax pot against all tax owed. The tax pot is counted in the cash above.' }]),
+    ...(f.top_contract_pct == null ? [] : [{ label: 'Largest contract', now: pct(f.top_contract_pct), target: '50% or less', pill: ok(f.top_contract_pct <= 50, 'Too high'), title: `${f.top_contract || 'The largest client'} as a share of contracted income.` }]),
+    ...(age == null ? [] : [{ label: 'Bank data age', now: `${age} ${age === 1 ? 'day' : 'days'}`, target: '3 days or less', pill: ok(age <= 3, 'Out of date'), title: 'Days since the newest bank transaction in Xero. Older than 3 days means the feed has stalled or lines are waiting to be matched.' }]),
+    ...f.checks.map((c) => ({ label: c.label, now: c.now, target: c.target, pill: ok(c.ok, 'Check'), title: c.note })),
+  ]
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <Table minWidth={540}
+        cols={[{ head: 'If this happens', width: 'minmax(112px, 1fr)' }, { head: 'Cash lasts', width: '82px', right: true }, { head: 'Status', width: '70px' }, { head: 'Income a month', width: '110px', right: true }, { head: 'Costs a month', width: '112px', right: true }]}
+        rows={f.scenarios.map((r) => ({ key: r.label, title: why(r.cut), cells: [name(r.label), lasts(r.months), lastsPill(r.months), pounds(r.income), pounds(r.costs)] }))} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, alignItems: 'start' }}>
+        <Table minWidth={430}
+          cols={[{ head: 'Limits', width: 'minmax(110px, 1fr)' }, { head: 'Now', width: '92px', right: true }, { head: 'Target', width: '92px', right: true }, { head: 'Status', width: '90px' }]}
+          rows={limits.map((l) => ({ key: l.label, title: l.title, cells: [name(l.label), l.now, l.target, l.pill] }))} />
+        {f.plan.length > 0 && (
+          <Table minWidth={260}
+            cols={[{ head: 'When', width: '76px' }, { head: 'If clients leave', width: 'minmax(150px, 1fr)' }]}
+            rows={f.plan.map((p, n) => ({ key: `p${n}`, cells: [name(p.when), p.do] }))} />
+        )}
+      </div>
+    </div>
+  )
+}

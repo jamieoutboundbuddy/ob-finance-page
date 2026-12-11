@@ -41,6 +41,18 @@ export interface FinanceCashMonth { month: string; date: string; cash: number }
 /** One saved point per day, from 6 Dec 2026 on. */
 export interface FinanceCashDay { date: string; cash: number; tax_pot?: number | null; tax_owed?: number | null; owed_to_us?: number | null }
 
+/** Money in and out of the bank in one month, moves between our own accounts left out. */
+export interface FinanceFlowMonth { month: string; in: number; out: number; net: number; bank: number; complete: boolean }
+/** How long the cash lasts if clients leave. Every assumption comes from the private settings file. */
+export interface FinanceSafety {
+  cash_after_tax: number; monthly_costs: number; core_monthly_costs: number; notice_months: number
+  scenarios: { label: string; income: number; costs: number; months: number | null; cut: boolean }[]
+  limits: { months: number; amount: number; then: string }[]
+  top_contract: string | null; top_contract_pct: number | null
+  checks: { label: string; now: string; target: string; ok: boolean; note?: string }[]
+  plan: { when: string; do: string }[]
+}
+
 export interface FinanceSnapshot {
   as_of: string
   cash: { accounts: NamedAmount[]; total: number }
@@ -70,5 +82,7 @@ export interface FinanceSnapshot {
   owner_pay?: FinanceOwnerPay
   cash_months?: FinanceCashMonth[]
   cash_daily?: FinanceCashDay[]
+  cash_flow?: FinanceFlowMonth[]
+  safety?: FinanceSafety | null
   notes?: string[]
 }
