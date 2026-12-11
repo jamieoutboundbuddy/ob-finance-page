@@ -42,10 +42,10 @@ export interface FinanceCashMonth { month: string; date: string; cash: number }
 export interface FinanceCashDay { date: string; cash: number; tax_pot?: number | null; tax_owed?: number | null; owed_to_us?: number | null }
 
 /** Money in and out of the bank in one month, moves between our own accounts left out. */
-export interface FinanceFlowMonth { month: string; in: number; out: number; net: number; bank: number; complete: boolean }
+export interface FinanceFlowMonth { month: string; in: number; out: number; net: number; bank: number; complete: boolean; split?: { team: number; tax: number; loans: number; tools: number } }
 /** How long the cash lasts if clients leave. Every assumption comes from the private settings file. */
 export interface FinanceSafety {
-  cash_after_tax: number; monthly_costs: number; core_monthly_costs: number; notice_months: number
+  cash_after_tax: number; monthly_costs: number; core_monthly_costs: number; notice_months: number; director_monthly_pay?: number
   scenarios: { label: string; income: number; costs: number; months: number | null; cut: boolean }[]
   limits: { months: number; amount: number; then: string }[]
   top_contract: string | null; top_contract_pct: number | null

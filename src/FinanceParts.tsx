@@ -382,20 +382,58 @@ export function LoansTable({ s }: { s: FinanceSnapshot }) {
   )
 }
 
-/** Money in and out of the bank: the last six complete months, their average, then this month so far. */
-export function CashFlowTable({ s }: { s: FinanceSnapshot }) {
-  const all = s.cash_flow || []
-  const done = all.filter((m) => m.complete)
-  if (!done.length) return <Empty>No bank movements yet. They fill in after the next daily run.</Empty>
-  const avg = (k: 'in' | 'out' | 'net') => done.reduce((a, m) => a + m[k], 0) / done.length
+/** Work done but not on a sent invoice yet: drafts in Xero plus anything listed as pending. */
+export const notInvoiced = (s: FinanceSnapshot) => s.drafts.reduce((a, d) => a + d.amount_gbp, 0) + s.pending.reduce((a, p) => a + p.amount_gbp, 0)
+
+/** The same months two ways, side by side: what we billed (did we make money) and what moved in the bank (did we get paid). */
+export function MonthTables({ s }: { s: FinanceSnapshot }) {
+  const flow = s.cash_flow || []
+  const pnl = new Map((s.pnl_months || []).map((m) => [m.month, m]))
+  const months = flow.map((m) => m.month)
+  if (!months.length) return <Empty>No months yet. They fill in after the next daily run.</Empty>
+  const done = flow.filter((m) => m.complete)
+  const unpaid = (month: string) => s.receivables.invoices.filter((i) => (i.date || '').slice(0, 7) === month).reduce((a, i) => a + i.amount_gbp, 0)
+  const tone = (n: number) => <span style={{ color: n < 0 ? C.red : C.green }}>{pounds(n)}</span>
+  const label = (m: { month: string; complete: boolean }) => name(`${monthName(m.month)}${m.complete ? '' : ' so far'}`)
+  const sum = (f: (month: string) => number) => done.reduce((a, m) => a + f(m.month), 0)
+  const billed = (m: string) => pnl.get(m)?.revenue ?? 0
+  const profit = (m: string) => pnl.get(m)?.net_profit ?? 0
+  const open = months.reduce((a, m) => a + unpaid(m), 0)
+  const later = notInvoiced(s)
+  const split = flow.some((m) => m.split)
+  const paid = done.reduce((a, m) => a + (m.split?.loans || 0), 0)
   return (
-    <Table minWidth={520}
-      cols={[{ head: 'Month', width: 'minmax(110px, 1fr)' }, { head: 'Money in', width: '100px', right: true }, { head: 'Money out', width: '100px', right: true }, { head: 'Change', width: '100px', right: true }, { head: 'In the bank', width: '110px', right: true }]}
-      rows={all.map((m) => ({
-        key: m.month, title: m.complete ? undefined : 'This month so far, up to the newest bank transaction in Xero.',
-        cells: [name(`${monthName(m.month)}${m.complete ? '' : ' so far'}`), pounds(m.in), pounds(m.out), <span style={{ color: m.net < 0 ? C.red : C.green }}>{pounds(m.net)}</span>, pounds(m.bank)],
-      }))}
-      foot={[{ key: 'avg', title: `The average of the ${done.length} complete months above.`, cells: ['Monthly average', pounds(avg('in')), pounds(avg('out')), <span style={{ color: avg('net') < 0 ? C.red : C.green }}>{pounds(avg('net'))}</span>, ''] }]} />
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 12, alignItems: 'start' }}>
+        <Table minWidth={430}
+          cols={[{ head: 'Billed', width: 'minmax(96px, 1fr)' }, { head: 'Invoiced', width: '74px', right: true }, { head: 'Costs', width: '70px', right: true }, { head: 'Profit', width: '70px', right: true }, { head: 'Unpaid', width: '70px', right: true }]}
+          rows={flow.map((m) => ({
+            key: m.month, title: 'Counted in the month of the invoice, whether or not it has been paid. Before VAT and corporation tax. Unpaid = invoices dated that month that are still owed.',
+            cells: [label(m), pounds(billed(m.month)), pounds(billed(m.month) - profit(m.month)), tone(profit(m.month)), unpaid(m.month) ? <span style={{ color: C.amber, fontWeight: 600 }}>{pounds(unpaid(m.month))}</span> : ''],
+          }))}
+          foot={[
+            { key: 'sum', title: `The ${done.length} complete months added up. Unpaid is every open invoice above.`, cells: [`${done.length} months`, pounds(sum(billed)), pounds(sum((m) => billed(m) - profit(m))), tone(sum(profit)), open ? pounds(open) : ''] },
+            ...(later > 0 ? [{ key: 'later', title: 'Work done, with an invoice still in draft. Not in any month above, so recent months look worse than they are.', cells: ['Not invoiced', pounds(later), '', tone(later), ''] }] : []),
+            ...(paid > 0 ? [{ key: 'pay', title: 'What the directors took as loan repayments in these months. Xero does not count it as a cost, but the business has to find it.', cells: ['Director pay', '', pounds(paid), tone(-paid), ''] }] : []),
+            ...(later > 0 || paid > 0 ? [{ key: 'end', title: 'Profit above, plus work not invoiced yet, less director pay.', cells: ['Result', '', '', tone(sum(profit) + later - paid), ''] }] : []),
+          ]} />
+        <Table minWidth={430}
+          cols={[{ head: 'Bank', width: 'minmax(96px, 1fr)' }, { head: 'Money in', width: '76px', right: true }, { head: 'Money out', width: '82px', right: true }, { head: 'Change', width: '72px', right: true }, { head: 'Balance', width: '72px', right: true }]}
+          rows={flow.map((m) => ({
+            key: m.month, title: m.complete ? 'Counted on the day the money moved. A late client shows here in the month it finally pays.' : 'This month so far, up to the newest bank transaction in Xero.',
+            cells: [label(m), pounds(m.in), pounds(m.out), tone(m.net), pounds(m.bank)],
+          }))}
+          foot={[{ key: 'sum', title: `The ${done.length} complete months added up.`, cells: [`${done.length} months`, pounds(done.reduce((a, m) => a + m.in, 0)), pounds(done.reduce((a, m) => a + m.out, 0)), tone(done.reduce((a, m) => a + m.net, 0)), ''] }]} />
+      </div>
+      {split && (
+        <Table minWidth={480}
+          cols={[{ head: 'Money out', width: 'minmax(110px, 1fr)' }, { head: 'Team', width: '80px', right: true }, { head: 'Tools and other', width: '128px', right: true }, { head: 'Tax', width: '70px', right: true }, { head: 'Director pay', width: '96px', right: true }, { head: 'Total', width: '76px', right: true }]}
+          rows={flow.filter((m) => m.split).map((m) => ({
+            key: m.month, title: 'Team pay runs every two weeks, so some months have three. Director pay is taken as loan repayments: tax free, and not a cost in Xero, so it is not in the costs or profit above. Tools and other is everything else.',
+            cells: [label(m), pounds(m.split!.team), pounds(m.split!.tools), m.split!.tax ? pounds(m.split!.tax) : '', m.split!.loans ? pounds(m.split!.loans) : '', name(pounds(m.out))],
+          }))} />
+      )}
+    </div>
   )
 }
 
@@ -406,9 +444,10 @@ const lastsPill = (n: number | null) => (n == null || n >= 6 ? <Pill tone="green
 export function SafetyTables({ s }: { s: FinanceSnapshot }) {
   const f = s.safety
   if (!f) return <Empty>No stress test yet. It fills in after the next daily run.</Empty>
+  const pay = f.director_monthly_pay || 0
   const why = (cut: boolean) => (cut
-    ? `No income. Contractors are paid through ${f.notice_months === 1 ? 'one month' : `${f.notice_months} months`} of notice, then costs drop to the core tools only. No director pay or loan repayments.`
-    : 'Cash with the tax owed taken off, divided by costs less the income left. Nothing is cut. Money clients owe us, hourly work and loan repayments are left out.')
+    ? `No income. Contractors are paid through ${f.notice_months === 1 ? 'one month' : `${f.notice_months} months`} of notice, then costs drop to the core tools only.${pay ? ' Director pay is taken as loan repayments.' : ''}`
+    : `Cash with the tax owed taken off, divided by costs less the income left. Nothing is cut.${pay ? ' Costs include director pay, which is taken as loan repayments and is not in the costs elsewhere on this page.' : ''} Money clients owe us and hourly work are left out.`)
   const age = s.xero_newest_bank_transaction ? Math.round((Date.parse(s.as_of) - Date.parse(s.xero_newest_bank_transaction)) / 86400000) : null
   const ok = (good: boolean, bad = 'Act now') => (good ? <Pill tone="green">On target</Pill> : <Pill tone="amber">{bad}</Pill>)
   const limits = [
@@ -421,7 +460,7 @@ export function SafetyTables({ s }: { s: FinanceSnapshot }) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <Table minWidth={540}
-        cols={[{ head: 'If this happens', width: 'minmax(112px, 1fr)' }, { head: 'Cash lasts', width: '82px', right: true }, { head: 'Status', width: '70px' }, { head: 'Income a month', width: '110px', right: true }, { head: 'Costs a month', width: '112px', right: true }]}
+        cols={[{ head: 'If this happens', width: 'minmax(124px, 1fr)' }, { head: 'Cash lasts', width: '82px', right: true }, { head: 'Status', width: '70px' }, { head: 'Income a month', width: '110px', right: true }, { head: 'Costs a month', width: '112px', right: true }]}
         rows={f.scenarios.map((r) => ({ key: r.label, title: why(r.cut), cells: [name(r.label), lasts(r.months), lastsPill(r.months), pounds(r.income), pounds(r.costs)] }))} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, alignItems: 'start' }}>
         <Table minWidth={430}
