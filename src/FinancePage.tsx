@@ -11,6 +11,7 @@ import React from 'react'
 import { C, CardHead, Empty, FONT, SourceButton, SourcePanel, card, fmtDate, useToggle } from './shared'
 import { FinanceCharts } from './FinanceCharts'
 import { BalanceSheetTable, BooksTables, BreakevenTable, CashTables, ClientsTable, CompareTable, CostsTable, InvoicesTable, LoansTable, MonthTables, NotInvoicedTable, PnlTable, SafetyTables, TaxTable, Tile, lasts, monthName, notInvoiced, pct, pounds } from './FinanceParts'
+import { DirectorPay } from './DirectorPay'
 import type { FinanceSnapshot } from './types'
 
 const STALE_DAYS = 2   // the job runs daily; a snapshot older than this means it has stopped
@@ -68,6 +69,7 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                 ['Cash over time', 'Cash at month end is the bank section of Xero’s balance sheet at each month end. From 6 Dec 2026 the daily job also saves one point a day (cash, tax pot, tax owed, owed to us) inside the snapshot.'],
                 ['Month by month', 'Billed is Xero’s profit and loss report: work counted in the month of its invoice, paid or not. Bank is Xero’s Bank Summary report: money counted on the day it moved, with moves between our own accounts taken off.'],
                 ['Safety net', 'Cash with the tax owed taken off, against last month’s costs and the contracts in force. What we cut, the limits and the plan come from the settings file.'],
+                ['Director pay', 'The same take-home paid in different ways, using published UK tax rates. The loan is what the company owes both directors in Xero. Shares and the monthly amount come from the settings file. An estimate, not advice.'],
                 ['Agency benchmarks', 'Actual figures are worked out from the same snapshot. Gross margin = gross profit / revenue. Net profit margin = net profit / revenue. Cash reserves = cash / one month of costs. The targets are fixed text from published surveys and guides (BenchPress 2025, Promethean Research 2025, agency finance guides), so they only change when someone updates them in the page code.'],
                 ['Clients', 'Sales invoices less credit notes for the last 12 complete months, in pounds at the rate on each invoice. Active means there is a contract in the settings file. Paused and ended come from the same file and the last invoice date.'],
                 ['Due dates', 'An invoice is due on its date plus the client’s contract payment terms, which can differ from the due date typed into Xero. Hover an invoice to see both.'],
@@ -123,6 +125,15 @@ export default function FinancePage({ snapshot, checkedAt }: { snapshot: Finance
                 <section style={card}>
                   <CardHead title="Safety net" />
                   <div style={{ marginTop: 10 }}><SafetyTables s={s} /></div>
+                </section>
+              )}
+
+              {s.director_pay && (
+                <section style={card}>
+                  <CardHead title="Director pay" right={
+                    <span title="UK rates for 2026-27 and 2027-28, checked on GOV.UK on 11 Dec 2026. An estimate for planning: an accountant should confirm it before the first payday."
+                      style={{ fontSize: 11.5, color: C.faint, cursor: 'help', whiteSpace: 'nowrap' }}>Estimate</span>} />
+                  <div style={{ marginTop: 10 }}><DirectorPay s={s} /></div>
                 </section>
               )}
 

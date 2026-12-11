@@ -53,6 +53,9 @@ export interface FinanceSafety {
   plan: { when: string; do: string }[]
 }
 
+/** Who the directors are and what they want to take home: from the private settings file. */
+export interface FinanceDirectorPay { monthly_take_home: number; people: { name: string; shares: number; other_pay?: 'none' | 'basic' | 'higher' }[] }
+
 export interface FinanceSnapshot {
   as_of: string
   cash: { accounts: NamedAmount[]; total: number }
@@ -84,5 +87,6 @@ export interface FinanceSnapshot {
   cash_daily?: FinanceCashDay[]
   cash_flow?: FinanceFlowMonth[]
   safety?: FinanceSafety | null
+  director_pay?: FinanceDirectorPay | null
   notes?: string[]
 }

@@ -48,7 +48,7 @@ export function Tile({ title, value, sub, hint, tone }: { title: string; value: 
 
 interface Col { head: string; width: string; right?: boolean }
 /** One bordered table: a header row, data rows, optional footer rows in bold. Scrolls sideways on a phone. */
-function Table({ cols, rows, foot, minWidth = 520 }: { cols: Col[]; rows: { key: string; cells: React.ReactNode[]; title?: string }[]; foot?: { key: string; cells: React.ReactNode[]; title?: string }[]; minWidth?: number }) {
+export function Table({ cols, rows, foot, minWidth = 520 }: { cols: Col[]; rows: { key: string; cells: React.ReactNode[]; title?: string }[]; foot?: { key: string; cells: React.ReactNode[]; title?: string }[]; minWidth?: number }) {
   const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: cols.map((c) => c.width).join(' '), columnGap: 12, alignItems: 'center' }
   const cell = (c: Col): React.CSSProperties => ({ textAlign: c.right ? 'right' : 'left', minWidth: 0 })
   return (
@@ -71,7 +71,7 @@ function Table({ cols, rows, foot, minWidth = 520 }: { cols: Col[]; rows: { key:
     </div>
   )
 }
-const name = (s: React.ReactNode) => <span style={{ fontWeight: 600 }}>{s}</span>
+export const name = (s: React.ReactNode) => <span style={{ fontWeight: 600 }}>{s}</span>
 
 /** Revenue, cost of sales, overheads and net profit: the last 12 complete months, their total, then this month so far. */
 export function PnlTable({ s }: { s: FinanceSnapshot }) {
