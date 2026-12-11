@@ -54,7 +54,7 @@ export interface FinanceSafety {
 }
 
 /** Who the directors are and what they want to take home: from the private settings file. */
-export interface FinanceDirectorPay { monthly_take_home: number; people: { name: string; shares: number; other_pay?: 'none' | 'basic' | 'higher' }[] }
+export interface FinanceDirectorPay { monthly_take_home: number; shares_after_wedding?: number[]; people: { name: string; shares: number; other_pay?: 'none' | 'basic' | 'higher' }[] }
 
 export interface FinanceSnapshot {
   as_of: string

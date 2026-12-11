@@ -23,6 +23,9 @@ export function DirectorPay({ s }: { s: FinanceSnapshot }) {
   const options = want > 0 ? payOptions(people, jar, want * 12) : []
   const best = options[0]
   const today = new Date(`${s.as_of}T12:00:00Z`)
+  const after = cfg.shares_after_wedding
+  // Worth of moving shares once the loan is used up, when dividends carry most of the pay.
+  const movedSaves = best && after ? payOptions(people, 0, want * 12)[0].netTax - payOptions(people.map((p, i) => ({ ...p, shares: after[i] })), 0, want * 12)[0].netTax : 0
   const now = thisYear(people, jar, want, today)
   const next = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 15))
   const short = (d: Date) => d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
@@ -75,7 +78,7 @@ export function DirectorPay({ s }: { s: FinanceSnapshot }) {
                 { key: 'profit', title: `Salaries only save company tax if there is profit to take them from: ${pounds(deduct)} for the best option. Profit this year so far is ${pounds(s.profit_ytd)}. If there is a loss, the saving is carried back a year or forward, not lost.`, cells: [name('Profit needed'), pounds(deduct), s.profit_ytd >= deduct ? <Pill tone="green">Covered</Pill> : <Pill tone="amber">Not yet</Pill>] },
                 { key: 'home', title: '£6 a week each, tax free, for people on payroll who work from home under an agreed arrangement.', cells: [name('Home working'), `${pounds(624)} tax free`, 'With payroll'] },
                 { key: 'gift', title: 'Gifts up to £50 each, £300 a year for each director. Not cash, and not a reward for work.', cells: [name('Small gifts'), `${pounds(600)} tax free`, 'Any time'] },
-                { key: 'shares', title: 'Once married, shares can move between you with no tax, so dividends can follow whoever pays less. Dividends are split by shares.', cells: [name('Share split'), people.map((p) => `${p.shares}%`).join(' / '), 'After wedding'] },
+                { key: 'shares', title: `Dividends are split by shares, now ${people.map((p) => `${p.shares}%`).join(' / ')}. Once married, shares can move between you with no tax.${after && movedSaves > 1 ? ` At ${after.join(' / ')} it saves ${pounds(movedSaves)} a year once the loan is used up and dividends take over, and less before then. Keeping 5% matters for tax if the company is sold. It is a real change of ownership, so both of you should take advice first.` : ''}`, cells: [name('Move shares'), movedSaves > 1 ? `${pounds(movedSaves)} a year` : 'Nothing now', 'After wedding'] },
                 { key: 'pension', title: 'A company pension payment saves 19p of company tax for each £1 and no personal tax. The money is locked until pension age.', cells: [name('Pension'), '19p in the £1', 'Any time'] },
               ]} />
           </div>
